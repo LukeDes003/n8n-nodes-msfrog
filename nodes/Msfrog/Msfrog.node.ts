@@ -725,12 +725,6 @@ export class Msfrog implements INodeType {
 				},
 				options: [
 					{
-						name: 'Get Taskable Users',
-						value: 'getTaskableUsers',
-						action: 'Get taskable users',
-						description: 'Get users who can be assigned to tasks',
-					},
-					{
 						name: 'Complete Task',
 						value: 'completeTask',
 						action: 'Complete a task',
@@ -759,6 +753,12 @@ export class Msfrog implements INodeType {
 						value: 'deleteTask',
 						action: 'Delete a task',
 						description: 'Delete a task',
+					},
+					{
+						name: 'Get Taskable Users',
+						value: 'getTaskableUsers',
+						action: 'Get taskable users',
+						description: 'Get users who can be assigned to tasks',
 					},
 					{
 						name: 'Un-Complete Task',
