@@ -29,6 +29,7 @@ type MsfrogOperation =
 	| 'deleteTask'
 	| 'completeTask'
 	| 'uncompleteTask'
+	| 'getTaskableUsers'
 	| 'callMsmanual'
 	| `callMsmanual:${string}`;
 
@@ -723,6 +724,12 @@ export class Msfrog implements INodeType {
 					},
 				},
 				options: [
+					{
+						name: 'Get Taskable Users',
+						value: 'getTaskableUsers',
+						action: 'Get taskable users',
+						description: 'Get users who can be assigned to tasks',
+					},
 					{
 						name: 'Complete Task',
 						value: 'completeTask',
@@ -1425,6 +1432,14 @@ export class Msfrog implements INodeType {
 					const taskData = parseJsonInput<IDataObject>(this.getNodeParameter('taskData', itemIndex, '{}'), {}, itemIndex);
 					const result = await requestApi<IDataObject>('POST', '/api/tasks', taskData);
 					returnData.push({ json: result, pairedItem: { item: itemIndex } });
+					continue;
+				}
+
+				if (resource === 'task' && operation === 'getTaskableUsers') {
+					const users = await requestApi<IDataObject[]>('GET', '/api/tasks/gettaskableusers');
+					for (const user of users) {
+						returnData.push({ json: user, pairedItem: { item: itemIndex } });
+					}
 					continue;
 				}
 
