@@ -755,6 +755,18 @@ export class Msfrog implements INodeType {
 						description: 'Delete a task',
 					},
 					{
+						name: 'Get Many',
+						value: 'getAll',
+						action: 'Get many tasks',
+						description: 'Get tasks with optional filters and pagination',
+					},
+					{
+						name: 'Get Task',
+						value: 'get',
+						action: 'Get a task',
+						description: 'Fetch a task by UUID',
+					},
+					{
 						name: 'Get Taskable Users',
 						value: 'getTaskableUsers',
 						action: 'Get taskable users',
@@ -988,7 +1000,7 @@ export class Msfrog implements INodeType {
 				displayOptions: {
 					show: {
 						resource: ['task'],
-						operation: ['update', 'deleteTask', 'completeTask', 'uncompleteTask', 'createComment', 'updateComment', 'deleteComment'],
+						operation: ['get', 'update', 'deleteTask', 'completeTask', 'uncompleteTask', 'createComment', 'updateComment', 'deleteComment'],
 					},
 				},
 			},
@@ -1032,6 +1044,140 @@ export class Msfrog implements INodeType {
 					show: {
 						resource: ['task'],
 						operation: ['updateComment', 'deleteComment'],
+					},
+				},
+			},
+			{
+				displayName: 'A maximum of 10,000 tasks per task group (consultant/client) can be returned at once. Use filters to narrow the results if you expect more.',
+				name: 'taskGetAllNotice',
+				type: 'notice',
+				default: '',
+				displayOptions: {
+					show: {
+						resource: ['task'],
+						operation: ['getAll'],
+					},
+				},
+			},
+			{
+				displayName: 'Filters',
+				name: 'taskFilters',
+				type: 'collection',
+				placeholder: 'Add Filter',
+				default: {},
+				displayOptions: {
+					show: {
+						resource: ['task'],
+						operation: ['getAll'],
+					},
+				},
+				options: [
+					{
+						displayName: 'Active Only',
+						name: 'active_only',
+						type: 'boolean',
+						default: false,
+						description: 'Whether to return only tasks without an ISO engagement or with an active one',
+					},
+					{
+						displayName: 'Assigned User UUID',
+						name: 'assigned_user_uuid',
+						type: 'string',
+						default: '',
+						description: 'Return only tasks assigned to this user UUID',
+					},
+					{
+						displayName: 'Company UUID',
+						name: 'company_uuid',
+						type: 'string',
+						default: '',
+						description: 'Return only tasks belonging to this company UUID',
+					},
+					{
+						displayName: 'Completed',
+						name: 'completed',
+						type: 'boolean',
+						default: false,
+						description: 'Whether to return only completed tasks (true) or only open tasks (false). Remove this filter to return both.',
+					},
+					{
+						displayName: 'Include Pinned',
+						name: 'include_pinned',
+						type: 'boolean',
+						default: true,
+						description: 'Whether to include pinned tasks in the response',
+					},
+					{
+						displayName: 'ISO Engagement UUID',
+						name: 'iso_uuid',
+						type: 'string',
+						default: '',
+						description: 'Return only tasks linked to this ISO engagement UUID',
+					},
+					{
+						displayName: 'Module',
+						name: 'module',
+						type: 'string',
+						default: '',
+						description: 'Return only tasks for this module name',
+					},
+					{
+						displayName: 'Overdue Only',
+						name: 'overdue_only',
+						type: 'boolean',
+						default: false,
+						description: 'Whether to return only tasks whose deadline has passed',
+					},
+					{
+						displayName: 'Search',
+						name: 'search',
+						type: 'string',
+						default: '',
+						description: 'Search in task name, description, company, assignee, module, or deadline date (dd/mm/yyyy)',
+					},
+					{
+						displayName: 'Sort By',
+						name: 'sort_by',
+						type: 'options',
+						default: 'deadline_date',
+						options: [
+							{ name: 'Assigned User Name', value: 'assigned_user_name' },
+							{ name: 'Comments Count', value: 'comments_count' },
+							{ name: 'Company Name', value: 'company_name' },
+							{ name: 'Deadline Date', value: 'deadline_date' },
+							{ name: 'Module Name', value: 'module_name' },
+							{ name: 'Task Name', value: 'name' },
+						],
+					},
+					{
+						displayName: 'Sort Direction',
+						name: 'sort_dir',
+						type: 'options',
+						default: 'asc',
+						options: [
+							{ name: 'Ascending', value: 'asc' },
+							{ name: 'Descending', value: 'desc' },
+						],
+					},
+					{
+						displayName: 'Workflow Modules',
+						name: 'workflow_modules',
+						type: 'string',
+						default: '',
+						description: 'Comma-separated list of module names to filter by (ignored when Module is set)',
+					},
+				],
+			},
+			{
+				displayName: 'Simplify',
+				name: 'taskSimplify',
+				type: 'boolean',
+				default: true,
+				description: 'Whether to output each task as its own item (with a task_group field) instead of a single item with the grouped task arrays',
+				displayOptions: {
+					show: {
+						resource: ['task'],
+						operation: ['getAll'],
 					},
 				},
 			},
@@ -1440,6 +1586,78 @@ export class Msfrog implements INodeType {
 					for (const user of users) {
 						returnData.push({ json: user, pairedItem: { item: itemIndex } });
 					}
+					continue;
+				}
+
+				if (resource === 'task' && operation === 'get') {
+					const taskUuid = this.getNodeParameter('taskUuid', itemIndex) as string;
+					const task = await requestApi<IDataObject>('GET', `/api/tasks/${taskUuid}`);
+					returnData.push({ json: task, pairedItem: { item: itemIndex } });
+					continue;
+				}
+
+				if (resource === 'task' && operation === 'getAll') {
+					const filters = this.getNodeParameter('taskFilters', itemIndex, {}) as IDataObject;
+					const simplify = this.getNodeParameter('taskSimplify', itemIndex, true) as boolean;
+
+					// Single request capped at 10,000 tasks per group (see the UI notice).
+					const query = new URLSearchParams();
+					query.set('page', '1');
+					query.set('per_page', '10000');
+
+					const stringFilterKeys = ['company_uuid', 'iso_uuid', 'assigned_user_uuid', 'search', 'module', 'workflow_modules', 'sort_by', 'sort_dir'];
+					for (const key of stringFilterKeys) {
+						const value = String(filters[key] ?? '').trim();
+						if (value !== '') {
+							query.set(key, value);
+						}
+					}
+
+					const booleanFilterKeys = ['completed', 'active_only', 'overdue_only', 'include_pinned'];
+					for (const key of booleanFilterKeys) {
+						if (key in filters) {
+							query.set(key, filters[key] ? 'true' : 'false');
+						}
+					}
+
+					const extractGroup = (payload: unknown): IDataObject[] => {
+						const group = (payload ?? {}) as IDataObject;
+						return Array.isArray(group.data) ? (group.data as IDataObject[]) : [];
+					};
+
+					const result = await requestApi<IDataObject>('GET', `/api/tasksv2/paginated?${query.toString()}`);
+
+					const consultantTasks = extractGroup(result.consultant_tasks);
+					const clientTasks = extractGroup(result.client_tasks);
+					const pinnedTasks = Array.isArray(result.pinned_tasks) ? (result.pinned_tasks as IDataObject[]) : [];
+
+					if (!simplify) {
+						returnData.push({
+							json: {
+								consultant_tasks: consultantTasks,
+								client_tasks: clientTasks,
+								pinned_tasks: pinnedTasks,
+							},
+							pairedItem: { item: itemIndex },
+						});
+						continue;
+					}
+
+					const taskGroups: Array<{ group: string; tasks: IDataObject[] }> = [
+						{ group: 'consultant', tasks: consultantTasks },
+						{ group: 'client', tasks: clientTasks },
+						{ group: 'pinned', tasks: pinnedTasks },
+					];
+
+					for (const { group, tasks } of taskGroups) {
+						for (const taskRecord of tasks) {
+							returnData.push({
+								json: { ...taskRecord, task_group: group },
+								pairedItem: { item: itemIndex },
+							});
+						}
+					}
+
 					continue;
 				}
 

@@ -25,7 +25,7 @@ This is an n8n community node that exposes MSFrog API resources inside n8n workf
 | User | Get Self |
 | Workflow | Get list of Workflow Entry Types, Get Many |
 | Workflow Entry | Get list of existing Workflow Entries for the company, Create Workflow Entry, Update Workflow Entry, Fetch Step, Update Step, Complete Step, Un-complete Step, Create Comment, Update Comment, Delete Comment |
-| Task | Create new Task, Update Task, Delete Task, Complete Task, Un-complete Task, Create Comment, Update Comment, Delete Comment |
+| Task | Get Task, Get Many (with filters), Create new Task, Update Task, Delete Task, Complete Task, Un-complete Task, Create Comment, Update Comment, Delete Comment |
 
 ---
 
